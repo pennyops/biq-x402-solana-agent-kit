@@ -52,7 +52,7 @@ BIQ_PRIVATE_KEY=0xYOUR_KEY npm run smoke   # one real paid call ($0.01) through 
 - **Rail:** Blockchain IQ quotes USDC on Base, Solana and Polygon. This plugin pays on **Base** with the official x402 client packages (`@x402/fetch`, `@x402/evm`): an EIP-3009 USDC authorization settled by the facilitator, so the paying wallet needs a little USDC and no ETH. `BIQ_PRIVATE_KEY` is that Base key; use a dedicated hot wallet. The agent's Solana wallet is never used for payment.
 - **Spend cap:** the client refuses to sign when a quote exceeds `BIQ_MAX_USDC_PER_CALL` (`OVER_CAP`).
 - **Session budget:** a quote that would push the agent's total spend past `BIQ_MAX_USDC_TOTAL` is refused before signing (`OVER_BUDGET`), so a looping agent can't drain the wallet.
-- **Seller allowlist (opt-in):** with `BIQ_ALLOW_PAY_TO` set, a quote whose `payTo` is not listed is refused before signing (`PAYTO_NOT_ALLOWED`).
+- **Seller allowlist (opt-in):** with `BIQ_ALLOW_PAY_TO` set (Blockchain IQ's payout wallet is `0x617dA9383fbA67e86137BC4924b8b7E400fB7C9e`), a quote whose `payTo` is not listed is refused before signing (`PAYTO_NOT_ALLOWED`).
 - **Base USDC only:** the payment selector accepts only USDC (`0x8335...2913`) on `eip155:8453`.
 - **Receipts:** successful results include `paidTx`, the Base settlement tx hash.
 - **No throws into the agent loop:** failures come back as `{ status: "error", code, message }` with `NO_KEY`, `BAD_KEY`, `OVER_CAP`, `OVER_BUDGET`, `PAYTO_NOT_ALLOWED`, `NO_BASE_USDC`, `PAYMENT_REJECTED`, `UNAVAILABLE` (503, not charged), `NETWORK`, `HTTP`.
