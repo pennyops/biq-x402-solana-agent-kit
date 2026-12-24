@@ -17,7 +17,9 @@ export class BiqError extends Error {
 }
 
 // Picks the Base USDC option and refuses anything above maxAtomic (USDC has 6 decimals).
-export function makeSelector(maxAtomic) {
+// Optional budget: { remaining() -> atomic USDC left this session, onQuote(amount) } refuses a quote
+// that would push the session total past maxUsdcTotal (OVER_BUDGET), so a looping agent can't drain the wallet.
+export function makeSelector(maxAtomic, budget = null) {
   return (_version, accepts) => {
     const opt = (accepts || []).find(
       (a) => a.network === "eip155:8453" && String(a.asset).toLowerCase() === BASE_USDC
@@ -25,6 +27,13 @@ export function makeSelector(maxAtomic) {
     if (!opt) throw new BiqError("no Base USDC payment option offered", { code: "NO_BASE_USDC" });
     if (BigInt(opt.amount) > BigInt(maxAtomic)) {
       throw new BiqError(`price ${opt.amount} exceeds cap ${maxAtomic} (atomic USDC)`, { code: "OVER_CAP" });
+    }
+    if (budget) {
+      const left = BigInt(budget.remaining());
+      if (BigInt(opt.amount) > left) {
+        throw new BiqError(`price ${opt.amount} exceeds the session budget left ${left} (atomic USDC)`, { code: "OVER_BUDGET" });
+      }
+      budget.onQuote?.(opt.amount);
     }
     return opt;
   };
@@ -38,11 +47,17 @@ export function loadPrivateKey(env = process.env) {
   return k;
 }
 
-export function createBiqClient({ privateKey, maxUsdcPerCall = 0.05, fetchImpl = globalThis.fetch, base = BIQ_BASE } = {}) {
+export function createBiqClient({ privateKey, maxUsdcPerCall = 0.05, maxUsdcTotal = 1.0, fetchImpl = globalThis.fetch, base = BIQ_BASE } = {}) {
   const maxAtomic = Math.round(maxUsdcPerCall * 1e6);
+  const totalAtomic = BigInt(Math.round(maxUsdcTotal * 1e6));
+  let spentAtomic = 0n; // settled payments this session
+  let quoted = null; // amount of the quote being paid right now
   let payFetch = null;
   let selectorError = null; // x402 wraps selector errors in a plain Error; keep ours to rethrow with its code
-  const select = makeSelector(maxAtomic);
+  const select = makeSelector(maxAtomic, {
+    remaining: () => (totalAtomic > spentAtomic ? totalAtomic - spentAtomic : 0n),
+    onQuote: (amount) => { quoted = amount; },
+  });
   if (privateKey) {
     const account = privateKeyToAccount(privateKey);
     payFetch = wrapFetchWithPaymentFromConfig(fetchImpl, {
@@ -60,6 +75,7 @@ export function createBiqClient({ privateKey, maxUsdcPerCall = 0.05, fetchImpl =
     if (!f) throw new BiqError("paid call needs a privateKey", { code: "NO_KEY" });
     let res;
     selectorError = null;
+    quoted = null;
     try {
       res = await f(url, { headers: { accept: "application/json" } });
     } catch (e) {
@@ -77,7 +93,8 @@ export function createBiqClient({ privateKey, maxUsdcPerCall = 0.05, fetchImpl =
     let payment = null;
     if (pr) {
       try { payment = decodePaymentResponseHeader(pr); } catch { payment = { raw: pr }; }
-      spent.push({ path, tx: payment.transaction, network: payment.network });
+      if (quoted != null) spentAtomic += BigInt(quoted);
+      spent.push({ path, tx: payment.transaction, network: payment.network, amount: quoted });
     }
     return { data: body, payment };
   }
@@ -89,5 +106,6 @@ export function createBiqClient({ privateKey, maxUsdcPerCall = 0.05, fetchImpl =
     macro: () => get("/macro"),
     calendar: () => get("/calendar"),
     receipts: () => spent.slice(),
+    spentUsdc: () => Number(spentAtomic) / 1e6,
   };
 }

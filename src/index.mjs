@@ -11,7 +11,8 @@ function clientFor(agent) {
   if (!c) {
     const env = { BIQ_PRIVATE_KEY: agent?.config?.BIQ_PRIVATE_KEY ?? process.env.BIQ_PRIVATE_KEY };
     const maxUsdcPerCall = Number(agent?.config?.BIQ_MAX_USDC_PER_CALL ?? 0.05);
-    c = createBiqClient({ privateKey: loadPrivateKey(env), maxUsdcPerCall, fetchImpl: agent?.config?.BIQ_FETCH });
+    const maxUsdcTotal = Number(agent?.config?.BIQ_MAX_USDC_TOTAL ?? 1.0);
+    c = createBiqClient({ privateKey: loadPrivateKey(env), maxUsdcPerCall, maxUsdcTotal, fetchImpl: agent?.config?.BIQ_FETCH });
     clients.set(agent, c);
   }
   return c;
