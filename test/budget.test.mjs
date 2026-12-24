@@ -12,3 +12,8 @@ test("session budget refuses a quote past BIQ_MAX_USDC_TOTAL (OVER_BUDGET) and a
   left = 5000n;
   assert.throws(() => sel(2, [opt("10000")]), (e) => e instanceof BiqError && e.code === "OVER_BUDGET");
 });
+
+test("BIQ_ALLOW_PAY_TO list refuses an unknown seller (PAYTO_NOT_ALLOWED)", () => {
+  assert.equal(makeSelector(50000, null, ["0x617DA9383FBA67E86137BC4924B8B7E400FB7C9E"])(2, [opt("10000")]).amount, "10000");
+  assert.throws(() => makeSelector(50000, null, ["0x000000000000000000000000000000000000dEaD"])(2, [opt("10000")]), (e) => e instanceof BiqError && e.code === "PAYTO_NOT_ALLOWED");
+});

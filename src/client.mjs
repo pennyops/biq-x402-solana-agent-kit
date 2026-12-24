@@ -19,12 +19,17 @@ export class BiqError extends Error {
 // Picks the Base USDC option and refuses anything above maxAtomic (USDC has 6 decimals).
 // Optional budget: { remaining() -> atomic USDC left this session, onQuote(amount) } refuses a quote
 // that would push the session total past maxUsdcTotal (OVER_BUDGET), so a looping agent can't drain the wallet.
-export function makeSelector(maxAtomic, budget = null) {
+// Optional allowPayTo: seller payout wallets this client may pay; any other payTo is refused (PAYTO_NOT_ALLOWED).
+export function makeSelector(maxAtomic, budget = null, allowPayTo = []) {
+  const allow = (allowPayTo || []).map((a) => String(a).toLowerCase()).filter(Boolean);
   return (_version, accepts) => {
     const opt = (accepts || []).find(
       (a) => a.network === "eip155:8453" && String(a.asset).toLowerCase() === BASE_USDC
     );
     if (!opt) throw new BiqError("no Base USDC payment option offered", { code: "NO_BASE_USDC" });
+    if (allow.length && !allow.includes(String(opt.payTo).toLowerCase())) {
+      throw new BiqError(`seller ${opt.payTo} is not on the allowPayTo list`, { code: "PAYTO_NOT_ALLOWED" });
+    }
     if (BigInt(opt.amount) > BigInt(maxAtomic)) {
       throw new BiqError(`price ${opt.amount} exceeds cap ${maxAtomic} (atomic USDC)`, { code: "OVER_CAP" });
     }
@@ -47,7 +52,7 @@ export function loadPrivateKey(env = process.env) {
   return k;
 }
 
-export function createBiqClient({ privateKey, maxUsdcPerCall = 0.05, maxUsdcTotal = 1.0, fetchImpl = globalThis.fetch, base = BIQ_BASE } = {}) {
+export function createBiqClient({ privateKey, maxUsdcPerCall = 0.05, maxUsdcTotal = 1.0, allowPayTo = [], fetchImpl = globalThis.fetch, base = BIQ_BASE } = {}) {
   const maxAtomic = Math.round(maxUsdcPerCall * 1e6);
   const totalAtomic = BigInt(Math.round(maxUsdcTotal * 1e6));
   let spentAtomic = 0n; // settled payments this session
@@ -57,7 +62,7 @@ export function createBiqClient({ privateKey, maxUsdcPerCall = 0.05, maxUsdcTota
   const select = makeSelector(maxAtomic, {
     remaining: () => (totalAtomic > spentAtomic ? totalAtomic - spentAtomic : 0n),
     onQuote: (amount) => { quoted = amount; },
-  });
+  }, allowPayTo);
   if (privateKey) {
     const account = privateKeyToAccount(privateKey);
     payFetch = wrapFetchWithPaymentFromConfig(fetchImpl, {
