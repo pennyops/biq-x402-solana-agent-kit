@@ -32,7 +32,7 @@ await agent.methods.biqPreTradeCheck(agent, "sol", 72);   // direct call
 const tools = createVercelAITools(agent, agent.actions);  // or hand the actions to your LLM
 ```
 
-Config keys: `BIQ_PRIVATE_KEY` (required; falls back to the env var of the same name) `BIQ_MAX_USDC_PER_CALL` (default 0.05) , `BIQ_MAX_USDC_TOTAL` (session budget, default 1.00) and `BIQ_ALLOW_PAY_TO` (optional comma list of seller payout wallets).
+Config keys: `BIQ_PRIVATE_KEY` (required; falls back to the env var of the same name), `BIQ_MAX_USDC_PER_CALL` (default 0.05), `BIQ_MAX_USDC_TOTAL` (session budget, default 1.00) and `BIQ_ALLOW_PAY_TO` (optional comma list of seller payout wallets).
 
 ## Quick start (clone, test, one paid call)
 
