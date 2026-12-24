@@ -5,7 +5,8 @@
   "main": "src/index.mjs",
   "scripts": {
     "test": "node --test test/*.test.mjs",
-    "smoke": "node smoke.mjs"
+    "smoke": "node smoke.mjs",
+    "demo": "node demo.mjs"
   },
   "type": "module",
   "dependencies": {
